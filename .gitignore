@@ -1,5 +1,4 @@
-node_modules/
-dist/
+.godot/
+build/
+*.tmp
 .cache/
-test-results/
-playwright-report/
