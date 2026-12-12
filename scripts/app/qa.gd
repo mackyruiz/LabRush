@@ -58,7 +58,7 @@ func _timeout_exit() -> void:
 	get_tree().quit(1)
 
 func _run() -> void:
-	var timer := get_tree().create_timer(40.0 + hold_seconds + (150.0 if scenario == "ui_tour" else 0.0))
+	var timer := get_tree().create_timer(40.0 + hold_seconds + (150.0 if scenario in ["ui_tour", "look_paths"] else 0.0))
 	timer.timeout.connect(_timeout_exit)
 	var done := func(code: int = 0) -> void:
 		if not _finished[0]:
@@ -124,6 +124,12 @@ func _run() -> void:
 			prepared = await _view(game, driver)
 		"recapture":
 			prepared = await _check_recapture(game)
+		"look_paths":
+			prepared = await _look_paths(game, driver)
+		"web_probe":
+			prepared = await _web_probe(game, driver)
+			done.call(0)
+			return
 		"drift_probe":
 			prepared = await _drift_probe(game)
 		"sprint_probe":
@@ -376,8 +382,7 @@ func _drift_probe(game: Node) -> bool:
 	game.player.teleport_to(station.to_global(station.data.stand), deg_to_rad(329.0))
 	game.player.head.rotation.x = deg_to_rad(-17.0)
 	game.player._pitch = deg_to_rad(-17.0)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	game.player.capture_wanted = true
+	game.pointer.capture()
 	await get_tree().create_timer(1.5).timeout
 	var start: Interactable = null
 	for child in station.get_children():
@@ -533,8 +538,7 @@ func _view(game: Node, driver) -> bool:
 	if view_pos != null:
 		game.player.teleport_to(view_pos, deg_to_rad(view_yaw))
 	if view_mouse_captured:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		game.player.capture_wanted = true
+		game.pointer.capture()
 	for frame in range(10):
 		await get_tree().process_frame
 	if view_expect_pulse != "":
@@ -557,16 +561,51 @@ func _view(game: Node, driver) -> bool:
 	print("QA waypoint visible=%s station=%s text='%s' arrow=%.0f deg" % [cue.visible, cue.station_id, cue.label.text, rad_to_deg(cue.arrow.angle)])
 	return ok
 
-## Real events through the viewport: click captures, J opens the journal, Esc closes
-## it; the pointer must be captured again and the pause panel must not open.
+## Browser verification. Enters the lab (no user gesture: a browser refuses the pointer lock),
+## publishes the game's state to `window.__lr` every 0.1 s and runs commands a driver leaves in
+## `window.__cmd` (open_journal, open_qc, open_pause, close_all, press_close, restart), so every
+## real click and key press can come from the browser's own input pipeline.
+func _web_probe(game: Node, driver) -> bool:
+	if not OS.has_feature("web"):
+		push_error("web_probe runs in the browser")
+		return false
+	game.ui.enter_lab()
+	var deadline := Time.get_ticks_msec() + int(hold_seconds * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().create_timer(0.1).timeout
+		var command := str(JavaScriptBridge.eval("(function(){var c=window.__cmd||'';window.__cmd='';return c;})()", true))
+		match command:
+			"open_journal":
+				game.ui.open_journal()
+			"open_pause":
+				game.ui.open_pause()
+			"open_qc":
+				await driver.use_station("qc")
+			"close_all":
+				game.ui.close_all()
+			"restart":
+				game.ui.restart_shift()
+		var buttons := []
+		for button in game.ui.find_children("*", "Button", true, false):
+			if button.is_visible_in_tree():
+				var rect: Rect2 = button.get_global_rect()
+				buttons.append({"text": button.text, "x": rect.get_center().x, "y": rect.get_center().y})
+		var player: Player = game.player
+		var state := {
+			"mode": Input.mouse_mode, "captured": game.pointer.captured(), "requesting": game.pointer.requesting(),
+			"x": player.global_position.x, "z": player.global_position.z, "yaw": player.rotation.y,
+			"screen": game.ui.screen, "panels": game.ui.panels.size(), "paused_title": game.ui.top_panel().title if game.ui.top_panel() != null else "",
+			"hint": game.ui.hud.look_hint.visible, "missing": player.look_missing(), "buttons": buttons,
+		}
+		JavaScriptBridge.eval("window.__lr=" + JSON.stringify(state))
+	return true
+
+## Real events through the viewport, no click anywhere: entering the lab captures the pointer, J
+## opens the journal, Esc closes it; the pointer must be captured again and the pause panel must
+## not open.
 func _check_recapture(game: Node) -> bool:
 	game.ui.enter_lab()
-	await get_tree().process_frame
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	get_viewport().push_input(click)
-	await get_tree().process_frame
+	await get_tree().create_timer(0.2).timeout
 	var captured_first: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var journal := InputEventKey.new()
 	journal.keycode = KEY_J
@@ -584,8 +623,83 @@ func _check_recapture(game: Node) -> bool:
 	await get_tree().create_timer(0.5).timeout
 	var recaptured: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var no_pause: bool = game.ui.top_panel() == null
-	print("QA recapture: first_click=%s panel_open=%s visible_while_open=%s recaptured=%s no_pause_panel=%s" % [captured_first, panel_open, visible_while_open, recaptured, no_pause])
+	print("QA recapture: entered_captured=%s panel_open=%s visible_while_open=%s recaptured=%s no_pause_panel=%s" % [captured_first, panel_open, visible_while_open, recaptured, no_pause])
 	return captured_first and panel_open and visible_while_open and recaptured and no_pause
+
+## Every way a panel can close, on a real display with no click in between: afterwards the pointer
+## must be captured and a mouse motion pushed through the viewport must turn the player.
+func _look_paths(game: Node, driver) -> bool:
+	var state := {"ok": true}
+	var report := func(name: String) -> void:
+		await get_tree().create_timer(0.6).timeout
+		var captured: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		var yaw: float = game.player.rotation.y
+		var motion := InputEventMouseMotion.new()
+		motion.relative = Vector2(60, 0)
+		get_viewport().push_input(motion)
+		await get_tree().process_frame
+		var turned: bool = not is_equal_approx(yaw, game.player.rotation.y)
+		var hint: bool = game.ui.hud.look_hint.visible
+		var ok: bool = captured and turned and not hint and game.ui.top_panel() == null
+		print("QA look %s: mode=%d captured=%s look_turns=%s hint_visible=%s panels_empty=%s -> %s" % [name, Input.mouse_mode, captured, turned, hint, game.ui.top_panel() == null, "OK" if ok else "FAIL"])
+		state["ok"] = state["ok"] and ok
+	var press_button := func(text: String) -> void:
+		for button in game.ui.find_children("*", "Button", true, false):
+			if button.is_visible_in_tree() and button.text == text:
+				button.pressed.emit()
+				return
+		push_error("No visible button: " + text)
+		state["ok"] = false
+	var key := func(code: Key) -> void:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = true
+		get_viewport().push_input(event)
+	await _open_title_by_input()
+	await report.call("clock in (button)")
+	await driver.use_station("qc")
+	press_button.call("Close")
+	await report.call("QC panel closed by its Close button")
+	await driver.use_station("qc")
+	key.call(KEY_ESCAPE)
+	await report.call("QC panel closed by Esc")
+	await driver.use_station("qc")
+	await get_tree().create_timer(0.3).timeout
+	game.ui.close_all()
+	await report.call("QC panel closed automatically")
+	key.call(KEY_J)
+	await get_tree().create_timer(0.3).timeout
+	press_button.call("Close")
+	await report.call("journal closed by its Close button")
+	key.call(KEY_ESCAPE)
+	await get_tree().create_timer(0.3).timeout
+	press_button.call("Resume")
+	await report.call("pause -> Resume")
+	key.call(KEY_ESCAPE)
+	await get_tree().create_timer(0.3).timeout
+	key.call(KEY_ESCAPE)
+	await report.call("pause closed by Esc")
+	await driver.complete_qc()
+	await report.call("QC completed (automatic close)")
+	await driver.receive()
+	await report.call("receiving panel closed")
+	await driver.place_rack()
+	await driver.scan("SPC-1001A")
+	press_button.call("Exit")
+	await report.call("accession panel closed by Exit")
+	await driver.accession_order([
+		{"specimenId": "SPC-1001A", "accepted": true},
+		{"specimenId": "SPC-1001B", "accepted": true},
+	], ["GOLD_SST", "LAVENDER_EDTA"])
+	await report.call("accession decided + order of draw confirmed (automatic closes)")
+	game.ui.close_all()
+	await get_tree().create_timer(0.3).timeout
+	await driver.process_first_order()
+	await driver.open_report()
+	press_button.call("Close")
+	await report.call("report panel closed by its Close button")
+	return state["ok"]
 
 ## Shared by rendered QA and integration tests: every task action calls the
 ## same public callback that the corresponding in-game button uses.

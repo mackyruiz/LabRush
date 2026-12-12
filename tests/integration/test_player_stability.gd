@@ -196,7 +196,6 @@ func test_mouse_motion_is_ignored_for_a_few_frames_after_the_pointer_is_captured
 	player.teleport_to(Vector3(6.4, 0, 3.0), deg_to_rad(334.0))
 	var yaw := player.rotation.y
 	# X11 reports the warp to the window centre on capture as one huge relative motion.
-	player.recapture_if_wanted()
 	player._begin_capture_settle()
 	assert_false(player.apply_look(Vector2(-180, 40)), "the capture warp is swallowed")
 	assert_eq(player.rotation.y, yaw, "yaw did not turn")

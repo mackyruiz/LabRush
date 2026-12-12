@@ -30,6 +30,8 @@ var world
 var ui
 var player
 var env_paused := false
+## The mouse pointer (capture for mouse look, release for panels); tests substitute a fake.
+var pointer := PointerLock.new()
 
 var _pool: Array[AudioStreamPlayer] = []
 var _quitting := false

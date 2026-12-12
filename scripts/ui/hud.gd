@@ -102,14 +102,14 @@ func _ready() -> void:
 	add_child(prompt)
 	_hint_backing = _backing()
 	_hint_backing.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_hint_backing.offset_left = -120
-	_hint_backing.offset_right = 120
+	_hint_backing.offset_left = -190
+	_hint_backing.offset_right = 190
 	_hint_backing.offset_top = 58
 	_hint_backing.offset_bottom = 96
-	look_hint = UiBits.text("Click to look around")
+	look_hint = UiBits.text("Click or press any key to look around")
 	look_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	look_hint.position = Vector2(-200, 65)
-	look_hint.size.x = 400
+	look_hint.position = Vector2(-185, 65)
+	look_hint.size.x = 370
 	look_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(look_hint)
 	var hint_text := "WASD move · Mouse look · E/Click use · Q put back · J journal · H help · Esc pause"
@@ -159,7 +159,7 @@ func _process(delta: float) -> void:
 	if _refresh_left <= 0:
 		_refresh_left = 0.5
 		refresh(Game.engine.get_snapshot(), false)
-	look_hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Game.ui.is_blocking() and not (Game.player != null and Game.player.focused)
+	look_hint.visible = Game.player != null and Game.player.look_missing()
 	_hint_backing.visible = look_hint.visible
 	_card_backing.visible = order_card.get_child_count() > 0
 	if _card_backing.visible:

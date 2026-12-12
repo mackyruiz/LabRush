@@ -21,8 +21,9 @@ var _step_time := 0.0
 var _was_captured := false
 var _shake_amount := 0.0
 var _shake_left := 0.0
-## True once the player has captured the pointer; panels restore it when they close.
-var capture_wanted := false
+## Last user gesture (click or key press), for the web's transient-activation rule.
+var _gesture_msec := -1000000
+var _next_attempt_msec := 0
 var _hovered: Interactable
 ## Mouse motion is ignored until this process frame (see _begin_capture_settle).
 var _look_unlock_frame := 0
@@ -61,17 +62,23 @@ func _init() -> void:
 func _ready() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
+## Any key press or click is a user gesture a browser accepts for pointer lock: capture inside it,
+## before anything else handles the event (a movement key still moves, a click still interacts).
+func _input(event: InputEvent) -> void:
+	if not LookCapture.is_gesture(event):
+		return
+	_gesture_msec = Time.get_ticks_msec()
+	if event.is_action_pressed("pause") or event.is_action_pressed("journal"):
+		return # these open a panel, which frees the pointer again
+	if event is InputEventMouseButton and get_viewport().gui_get_hovered_control() != null:
+		return # a click on a HUD button is that button's, not a look-around click
+	request_look(true)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _blocking() or focused or not _in_lab():
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		capture_wanted = true
-		_was_captured = true
-		_begin_capture_settle()
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	var pointer = _pointer()
+	if event is InputEventMouseMotion and pointer != null and pointer.captured():
 		handle_motion(event)
 	if event.is_action_pressed("interact"):
 		var target = aim_target()
@@ -108,15 +115,17 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	var game := _game()
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var pointer = _pointer()
+	var captured: bool = pointer != null and pointer.captured()
 	if _was_captured and not captured and _in_lab() and not _blocking() and not focused:
-		# Pointer lock lost without a panel (alt-tab, web Esc): the player must click again.
-		capture_wanted = false
+		# Pointer lock lost without a panel (alt-tab, web Esc): pause. The pause panel keeps the
+		# pointer free; Resume captures it again.
 		if game != null and game.ui != null and game.ui.has_method("open_pause"):
 			game.ui.open_pause()
 	if captured and not _was_captured:
 		_begin_capture_settle()
 	_was_captured = captured
+	request_look(false, true)
 	refresh_aim_feedback(captured)
 	if _shake_left > 0:
 		_shake_left = maxf(0, _shake_left - delta)
@@ -251,13 +260,45 @@ func shake(amount: float, seconds: float) -> void:
 	_shake_amount = amount
 	_shake_left = seconds
 
-## Called when the last panel closes. Desktop only: browsers require a user gesture
-## to lock the pointer, so on Web the player clicks again.
-func recapture_if_wanted() -> void:
-	if capture_wanted and not OS.has_feature("web") and _in_lab():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		_was_captured = true
+## A panel closed (or the lab was entered): the game itself had released the pointer, so a missing
+## capture is not "lost" (no pause), and mouse look comes back. Every way a panel can close ends here.
+func resume_look() -> void:
+	_was_captured = false
+	request_look()
+
+## Captures the pointer for mouse look if it is wanted (see LookCapture) and not already held. Called
+## when look resumes, inside every click or key press, and every frame (`retry`); on the web a
+## request outside a user gesture is made only while the last gesture's activation is live, and
+## otherwise waits for the next key press or click.
+func request_look(gesture_now := false, retry := false) -> void:
+	var pointer = _pointer()
+	if pointer == null:
+		return
+	var now := Time.get_ticks_msec()
+	var retry_ready := not retry or now >= _next_attempt_msec
+	var attempt := LookCapture.should_attempt(_wants_look(pointer), pointer.captured(), pointer.requesting(), pointer.is_web(), gesture_now, LookCapture.activation_live(now, _gesture_msec), retry_ready)
+	if not attempt:
+		return
+	pointer.capture()
+	_was_captured = pointer.captured()
+	if _was_captured:
 		_begin_capture_settle()
+	elif retry:
+		_next_attempt_msec = now + LookCapture.RETRY_MSEC
+
+func _pointer():
+	var game := _game()
+	return game.pointer if game != null else null
+
+## In the lab, no panel open, window focused (desktop).
+func _wants_look(pointer) -> bool:
+	return LookCapture.wants_look(_in_lab(), _blocking(), pointer.window_focused())
+
+## True while mouse look is wanted but the pointer is not captured (and no request is in flight):
+## the HUD then tells the player to click or press a key.
+func look_missing() -> bool:
+	var pointer = _pointer()
+	return pointer != null and not focused and LookCapture.hint_needed(_wants_look(pointer), pointer.captured(), pointer.requesting())
 
 ## Capturing the pointer makes the display server warp it to the window centre, and X11 can
 ## report that jump as one large relative motion. Mouse look ignores the first few frames

@@ -66,9 +66,7 @@ func set_screen(value: String) -> void:
 	screen = value
 	UiBits.clear(screen_host)
 	hud.visible = value == "lab"
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if Game.player != null:
-		Game.player.capture_wanted = false
+	Game.pointer.release()
 	_banner_pill.visible = false
 	if Game.world != null:
 		var cam = Game.world.get("title_camera")
@@ -76,6 +74,8 @@ func set_screen(value: String) -> void:
 			cam.current = value != "lab"
 	if Game.player != null and value == "lab":
 		Game.player.camera.make_current()
+		# Clock in / restart is a click: capture within that gesture, no extra click to look around.
+		Game.player.resume_look()
 
 func _screen_card(compact := false) -> VBoxContainer:
 	var margin := MarginContainer.new()
@@ -157,7 +157,7 @@ func quit_to_title() -> void:
 	show_title()
 
 func open_panel(title: String, body: Control, footer: Array = [], opts: Dictionary = {}) -> PanelHandle:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Game.pointer.release()
 	var handle := PanelHandle.new()
 	handle.title = title
 	handle.body = body
@@ -232,8 +232,9 @@ func close_panel(handle: PanelHandle) -> void:
 		_banner_pill.visible = false
 		if Game.player != null and Game.player.focused:
 			Game.player.release_focus()
+		# Every way a panel can close (button, Esc, a timer) ends here: mouse look comes back.
 		if screen == "lab" and Game.player != null:
-			Game.player.recapture_if_wanted()
+			Game.player.resume_look()
 	else:
 		_focus_first(top_panel().root)
 
