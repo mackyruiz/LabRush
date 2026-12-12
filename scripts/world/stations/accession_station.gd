@@ -110,7 +110,7 @@ func _open_accession_panel(tube: LabItem) -> void:
 	body.decided.connect(_on_panel_decided.bind(tube))
 	_accession_handle = game.ui.open_panel("Accession", body, [
 		UiBits.button("Exit", func() -> void: game.ui.close_panel(_accession_handle)),
-	], {"full": true, "on_close": func() -> void: _panel_closed(tube)})
+	], {"full": true, "pc": pc, "on_close": func() -> void: _panel_closed(tube)})
 
 
 ## Decides the currently scanned tube (panel Accept/Reject reason buttons).
@@ -170,7 +170,7 @@ func open_order_panel() -> void:
 	_order_panel.submitted.connect(_on_order_submitted)
 	_order_handle = game.ui.open_panel("Order of draw", _order_panel, [
 		UiBits.button("Close", func() -> void: game.ui.close_panel(_order_handle)),
-	], {"full": true, "on_close": func() -> void: _order_panel_closed()})
+	], {"full": true, "pc": pc, "on_close": func() -> void: _order_panel_closed()})
 
 
 func _order_panel_closed() -> void:

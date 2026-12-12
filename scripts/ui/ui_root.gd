@@ -7,6 +7,8 @@ class PanelHandle extends RefCounted:
 	var on_close := Callable()
 	var title := ""
 	var dismissible := true
+	var pc: LabPc
+	var proxy: Control
 
 var screen: String = "title"
 var hud: LabHUD
@@ -163,18 +165,23 @@ func open_panel(title: String, body: Control, footer: Array = [], opts: Dictiona
 	handle.body = body
 	handle.dismissible = opts.get("dismissible", true)
 	handle.on_close = opts.get("on_close", Callable())
+	var pc: LabPc = opts.get("pc")
 	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.02, 0.04, 0.08, 0.82 if opts.get("full", false) else 0.4)
+	backdrop.color = Color(0.02, 0.04, 0.08, 0.55) if pc != null else Color(0.02, 0.04, 0.08, 0.82 if opts.get("full", false) else 0.4)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	handle.root = backdrop
-	modal_host.add_child(backdrop)
+	(pc.panel_host if pc != null else modal_host).add_child(backdrop)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var side := 350 if opts.get("narrow", false) else 100
+	var edge := 35
+	if pc != null:
+		side = 300 if opts.get("narrow", false) else 16
+		edge = 16
 	margin.add_theme_constant_override("margin_left", side)
 	margin.add_theme_constant_override("margin_right", side)
-	margin.add_theme_constant_override("margin_top", 35)
-	margin.add_theme_constant_override("margin_bottom", 35)
+	margin.add_theme_constant_override("margin_top", edge)
+	margin.add_theme_constant_override("margin_bottom", edge)
 	if opts.get("dock_bottom", body.get_meta("dock_bottom", false)):
 		margin.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		margin.offset_top = -int(opts.get("dock_height", body.get_meta("dock_height", 260)))
@@ -205,9 +212,17 @@ func open_panel(title: String, body: Control, footer: Array = [], opts: Dictiona
 		handle.footer.add_child(b)
 	column.add_child(handle.footer)
 	panels.append(handle)
-	backdrop.gui_input.connect(func(event):
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and handle.dismissible:
-			close_panel(handle))
+	if pc != null:
+		handle.pc = pc
+		pc.begin_use()
+		handle.proxy = PcScreenInput.new(pc, handle)
+		modal_host.add_child(handle.proxy)
+		# The HUD's top bar and order card would cover the monitor; toasts and the banner stay.
+		hud.visible = false
+	else:
+		backdrop.gui_input.connect(func(event):
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and handle.dismissible:
+				close_panel(handle))
 	_focus_first(panel)
 	return handle
 
@@ -224,6 +239,12 @@ func close_panel(handle: PanelHandle) -> void:
 	if not panels.has(handle):
 		return
 	panels.erase(handle)
+	if handle.pc != null:
+		handle.pc.end_use()
+		handle.proxy.hide()
+		handle.proxy.queue_free()
+		if not panels.any(func(p: PanelHandle) -> bool: return p.pc != null):
+			hud.visible = screen == "lab"
 	handle.root.hide()
 	handle.root.queue_free()
 	if handle.on_close.is_valid():
@@ -244,6 +265,10 @@ func close_all() -> void:
 
 func top_panel() -> PanelHandle:
 	return panels.back() if not panels.is_empty() else null
+
+func top_pc() -> LabPc:
+	var top := top_panel()
+	return top.pc if top != null else null
 
 func is_blocking() -> bool:
 	return screen != "lab" or not panels.is_empty()

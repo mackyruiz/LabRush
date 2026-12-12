@@ -43,12 +43,12 @@ var _had_sample := false
 
 
 func build_station() -> void:
-	var housing := _mat(Color("d7dee6"), 0.55)
-	var trim := _mat(Color("2a3440"), 0.5)
-	var aluminium := _mat(Color("b9c3cd"), 0.35, 0.7)
-	var steel := _mat(Color("aeb8c2"), 0.3, 0.6)
-	var chamber := _mat(Color("0d1218"), 0.9)
-	var glass := _mat(Color("1d3b4f", 0.32), 0.08)
+	var housing := MeshKit.material(Color("d7dee6"), 0.55)
+	var trim := MeshKit.material(Color("2a3440"), 0.5)
+	var aluminium := MeshKit.material(Color("b9c3cd"), 0.35, 0.7)
+	var steel := MeshKit.material(Color("aeb8c2"), 0.3, 0.6)
+	var chamber := MeshKit.material(Color("0d1218"), 0.9)
+	var glass := MeshKit.material(Color("1d3b4f", 0.32), 0.08)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 	# Wedge base: a vertical back face at the wall and a 30 degree slope down to the counter,
@@ -56,7 +56,7 @@ func build_station() -> void:
 	var wedge_mesh := PrismMesh.new()
 	wedge_mesh.size = Vector3(0.563, 0.325, 1.14)
 	wedge_mesh.left_to_right = 0.0
-	var wedge := _part(self, wedge_mesh, Vector3(0.19, 1.0625, -0.1585), housing)
+	var wedge := MeshKit.part(self, wedge_mesh, Vector3(0.19, 1.0625, -0.1585), housing)
 	wedge.rotation.y = -PI / 2
 
 	# Tilted assembly: deck slab, chamber, rotor, lid and controls share one frame.
@@ -64,21 +64,21 @@ func build_station() -> void:
 	_tilt.position = TILT_PIVOT
 	_tilt.rotation.x = TILT
 	add_child(_tilt)
-	_part(_tilt, MeshKit.rounded_box(Vector3(1.18, 0.06, 0.80), 0.025), Vector3(0.19, -0.035, -0.02), housing)
-	_part(_tilt, _cyl(0.345, 0.004), Vector3(0, -0.003, 0), chamber)
+	MeshKit.part(_tilt, MeshKit.rounded_box(Vector3(1.18, 0.06, 0.80), 0.025), Vector3(0.19, -0.035, -0.02), housing)
+	MeshKit.part(_tilt, MeshKit.cylinder(0.345, 0.004), Vector3(0, -0.003, 0), chamber)
 	var opening := TorusMesh.new()
 	opening.inner_radius = 0.345
 	opening.outer_radius = 0.37
 	opening.rings = 48
 	opening.ring_segments = 8
-	_part(_tilt, opening, Vector3(0, -0.002, 0), steel).scale.y = 0.3
+	MeshKit.part(_tilt, opening, Vector3(0, -0.002, 0), steel).scale.y = 0.3
 
 	_rotor = Node3D.new()
 	_tilt.add_child(_rotor)
-	_part(_rotor, _cyl(SLOT_RING + 0.06, 0.03), Vector3.ZERO, aluminium)
-	_part(_rotor, _cyl(0.055, 0.035), Vector3(0, 0.03, 0), steel)
-	_part(_rotor, _cyl(0.03, 0.02), Vector3(0, 0.055, 0), trim)
-	var hole := _mat(Color("0b1220"), 0.9)
+	MeshKit.part(_rotor, MeshKit.cylinder(SLOT_RING + 0.06, 0.03), Vector3.ZERO, aluminium)
+	MeshKit.part(_rotor, MeshKit.cylinder(0.055, 0.035), Vector3(0, 0.03, 0), steel)
+	MeshKit.part(_rotor, MeshKit.cylinder(0.03, 0.02), Vector3(0, 0.055, 0), trim)
+	var hole := MeshKit.material(Color("0b1220"), 0.9)
 	for i in SLOT_COUNT:
 		var angle := i / float(SLOT_COUNT) * TAU - PI / 2.0
 		var slot := add_slot("rotor", str(i), Vector3(cos(angle) * SLOT_RING, 0.02, sin(angle) * SLOT_RING), "rotor slot %d" % (i + 1))
@@ -87,7 +87,7 @@ func build_station() -> void:
 		slot.on_placed = _on_placed
 		slot.on_removed = _on_removed
 		_slots.append(slot)
-		_part(_rotor, _cyl(0.04, 0.006), Vector3(cos(angle) * SLOT_RING, 0.017, sin(angle) * SLOT_RING), hole)
+		MeshKit.part(_rotor, MeshKit.cylinder(0.04, 0.006), Vector3(cos(angle) * SLOT_RING, 0.017, sin(angle) * SLOT_RING), hole)
 		var label_node := add_label(str(i + 1), Vector3(cos(angle) * (SLOT_RING + 0.09), 0.05, sin(angle) * (SLOT_RING + 0.09)), 28, 0.0014)
 		label_node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		Fonts.set_label3d_outline(label_node, 7)
@@ -104,20 +104,20 @@ func build_station() -> void:
 	lid_rim.outer_radius = 0.395
 	lid_rim.rings = 48
 	lid_rim.ring_segments = 12
-	_part(_lid, lid_rim, c + Vector3(0, 0.012, 0), trim).scale.y = 0.6
-	var skirt := _cyl(0.372, 0.08)
+	MeshKit.part(_lid, lid_rim, c + Vector3(0, 0.012, 0), trim).scale.y = 0.6
+	var skirt := MeshKit.cylinder(0.372, 0.08)
 	skirt.cap_top = false
 	skirt.cap_bottom = false
-	_part(_lid, skirt, c + Vector3(0, 0.05, 0), glass)
+	MeshKit.part(_lid, skirt, c + Vector3(0, 0.05, 0), glass)
 	var dome_mesh := SphereMesh.new()
 	dome_mesh.radius = 0.372
 	dome_mesh.height = 0.372
 	dome_mesh.is_hemisphere = true
 	dome_mesh.rings = 12
 	dome_mesh.radial_segments = 48
-	var dome := _part(_lid, dome_mesh, c + Vector3(0, 0.09 - dome_mesh.get_aabb().position.y * 0.5, 0), glass)
+	var dome := MeshKit.part(_lid, dome_mesh, c + Vector3(0, 0.09 - dome_mesh.get_aabb().position.y * 0.5, 0), glass)
 	dome.scale.y = 0.5
-	_part(_lid, MeshKit.rounded_box(Vector3(0.12, 0.025, 0.03), 0.01), c + Vector3(0, 0.03, 0.40), trim)
+	MeshKit.part(_lid, MeshKit.rounded_box(Vector3(0.12, 0.025, 0.03), 0.01), c + Vector3(0, 0.03, 0.40), trim)
 	_lid.rotation.x = LID_OPEN
 
 	_balance_home = add_slot("balance_home", "", Vector3(-0.58, 0.9, 0.15), "balance home")
@@ -130,23 +130,23 @@ func build_station() -> void:
 
 ## The keypad on the control deck: maker plate, LCD, program keys with lamps, STOP and START.
 func _build_controls() -> void:
-	_part(_tilt, MeshKit.rounded_box(Vector3(0.34, 0.006, 0.53), 0.006), Vector3(PANEL_X, -0.002, -0.105), _mat(Color("1a222c"), 0.7))
+	MeshKit.part(_tilt, MeshKit.rounded_box(Vector3(0.34, 0.006, 0.53), 0.006), Vector3(PANEL_X, -0.002, -0.105), MeshKit.material(Color("1a222c"), 0.7))
 	var plate := _panel_label("LabSpin CL-12", Vector3(PANEL_X, 0.0025, -0.335), 18, 0.0008, Color("9fb3c8"))
 	plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var lcd_glass := _mat(Color("0c2622"), 0.3)
+	var lcd_glass := MeshKit.material(Color("0c2622"), 0.3)
 	lcd_glass.emission_enabled = true
 	lcd_glass.emission = Color("0c2622")
 	lcd_glass.emission_energy_multiplier = 0.3
-	_part(_tilt, MeshKit.rounded_box(Vector3(0.30, 0.004, 0.12), 0.004), Vector3(PANEL_X, 0.003, -0.235), lcd_glass)
+	MeshKit.part(_tilt, MeshKit.rounded_box(Vector3(0.30, 0.004, 0.12), 0.004), Vector3(PANEL_X, 0.003, -0.235), lcd_glass)
 	_display = _panel_label("", Vector3(PANEL_X, 0.0055, -0.235), 18, 0.0008, Color("8ef5d0"))
 	_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for i in PRESETS.size():
 		var preset: Dictionary = PRESETS[i]
 		var cap_pos := Vector3(PANEL_X + (i % 2 - 0.5) * 0.136, 0.008, -0.105 + (i / 2) * 0.08)
 		var cap := _key(preset["label"], cap_pos, PROGRAM_CAP_SIZE, Color("e8edf2"), "%s\n%s" % [preset["key"], preset["label"]], Color("1b2430"), PROGRAM_COLLIDER, func() -> void: select_preset(preset["rpm"], preset["minutes"]))
-		var lamp := _mat(Color("1d2733"), 0.4)
+		var lamp := MeshKit.material(Color("1d2733"), 0.4)
 		lamp.emission = Color("2ec4b6")
-		_part(_tilt, _cyl(0.005, 0.002), cap_pos + Vector3(-0.045, 0.0075, -0.02), lamp)
+		MeshKit.part(_tilt, MeshKit.cylinder(0.005, 0.002), cap_pos + Vector3(-0.045, 0.0075, -0.02), lamp)
 		_led_materials.append(lamp)
 	_key("Stop spin", Vector3(PANEL_X - 0.068, 0.009, 0.085), ACTION_CAP_SIZE, Color("c8324f"), "STOP", Color("ffffff"), ACTION_COLLIDER, stop_spin)
 	var start_cap := _key("Start spin", Vector3(PANEL_X + 0.068, 0.009, 0.085), ACTION_CAP_SIZE, Color("1fae6a"), "START", Color("ffffff"), ACTION_COLLIDER, func() -> void: await start_spin())
@@ -158,7 +158,7 @@ func _build_controls() -> void:
 ## transform. The interactable stays a direct child of the station (stations are searched for
 ## their buttons that way); its collider is centred on the cap.
 func _key(label: String, cap_pos: Vector3, cap_size: Vector3, cap_color: Color, legend: String, legend_color: Color, collider_size: Vector3, action: Callable) -> MeshInstance3D:
-	var cap := _part(_tilt, MeshKit.rounded_box(cap_size, 0.008), cap_pos, _mat(cap_color, 0.45))
+	var cap := MeshKit.part(_tilt, MeshKit.rounded_box(cap_size, 0.008), cap_pos, MeshKit.material(cap_color, 0.45))
 	cap.set_meta("rest_y", cap_pos.y)
 	_caps[label] = cap
 	_panel_label(legend, cap_pos + Vector3(0, cap_size.y * 0.5 + 0.0005, 0), 20, 0.0007, legend_color)
@@ -340,31 +340,6 @@ func reset_order() -> void:
 	if is_instance_valid(bridge.balance) and _balance_home != null:
 		bridge.move_to(bridge.balance, "balance_home:")
 	_refresh()
-
-
-func _part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = mat
-	node.position = pos
-	parent.add_child(node)
-	return node
-
-
-func _cyl(radius: float, height: float) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	return mesh
-
-
-func _mat(color: Color, roughness := 0.6, metallic := 0.0) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = roughness
-	mat.metallic = metallic
-	return mat
 
 
 func _game() -> Node:

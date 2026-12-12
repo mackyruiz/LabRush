@@ -46,7 +46,7 @@ func configure(order: Dictionary, test: String, state: Dictionary, on_done: Call
 
 func open() -> void:
 	_closed = false
-	handle = Game.ui.open_panel("Call provider · %s" % Copy.TEST_LABEL[_test], self, [UiBits.button("Cancel call", cancel)], {"narrow": true, "full": true, "on_close": func(): _closed = true})
+	handle = Game.ui.open_panel("Call provider · %s" % Copy.TEST_LABEL[_test], self, [UiBits.button("Cancel call", cancel)], {"narrow": true, "full": true, "pc": Game.ui.top_pc(), "on_close": func(): _closed = true})
 
 func cancel() -> void:
 	if _closed:

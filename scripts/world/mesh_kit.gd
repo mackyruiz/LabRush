@@ -34,3 +34,28 @@ static func rounded_box(size: Vector3, radius: float, segments: int = 4) -> Arra
 
 static func _side(value: float) -> float:
 	return 0.0 if absf(value) < PLANE_EPSILON else signf(value)
+
+
+static func part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = pos
+	parent.add_child(node)
+	return node
+
+
+static func cylinder(radius: float, height: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	return mesh
+
+
+static func material(color: Color, roughness := 0.6, metallic := 0.0) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = metallic
+	return mat

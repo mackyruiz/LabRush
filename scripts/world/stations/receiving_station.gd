@@ -41,7 +41,7 @@ func _open_panel() -> void:
 				return
 			receive_samples(), "BtnPrimary"),
 		close,
-	], {"full": true})
+	], {"full": true, "pc": pc})
 
 
 ## Called by the panel's "Receive samples" button (and the integration driver).

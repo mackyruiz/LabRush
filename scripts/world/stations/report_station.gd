@@ -26,5 +26,5 @@ func interact(_player: Node = null) -> void:
 		if (current["id"] if current != null else null) != order_id:
 			return
 		panel = load("res://scripts/ui/report_panel.gd").new()
-		panel.open()
+		panel.open(pc)
 	)

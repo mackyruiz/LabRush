@@ -15,10 +15,10 @@ func _ready() -> void:
 		_engine = Game.engine
 	refresh()
 
-func open() -> void:
+func open(pc: LabPc = null) -> void:
 	_engine = Game.engine
 	_closed = false
-	handle = Game.ui.open_panel("Report", self, [UiBits.button("Close", func(): Game.ui.close_panel(handle))], {"full": true, "on_close": _on_closed})
+	handle = Game.ui.open_panel("Report", self, [UiBits.button("Close", func(): Game.ui.close_panel(handle))], {"full": true, "pc": pc, "on_close": _on_closed})
 	if not is_node_ready():
 		return
 	refresh()

@@ -33,7 +33,7 @@ func _show_panel() -> void:
 	panel.configure(qc_state)
 	var engine = Game.engine
 	var epoch := _epoch
-	_handle = Game.ui.open_panel("Morning QC", panel, [UiBits.button("Close", _close_panel)], {"full": true, "on_close": panel.mark_closed})
+	_handle = Game.ui.open_panel("Morning QC", panel, [UiBits.button("Close", _close_panel)], {"full": true, "pc": pc, "on_close": panel.mark_closed})
 	panel.completed.connect(func(result: Dictionary) -> void:
 		if epoch != _epoch or engine != Game.engine:
 			return

@@ -5,6 +5,8 @@ var data: Dictionary = {}
 var station_id: String = ""
 var props: Dictionary = {}
 var sign_label: Label3D
+## The workstation hardware whose monitor this station's panels run on, when it has one.
+var pc: LabPc
 
 func configure(value: Dictionary) -> void:
 	data = value
@@ -31,6 +33,8 @@ func set_objective(on: bool) -> void:
 	sign_label.modulate = Color("5eead4") if on else Color("e6f1ff")
 
 func focus_transform() -> Transform3D:
+	if pc != null:
+		return pc.zoom_transform(get_tree().root.get_node("Game").player.camera)
 	var cam: Vector3 = to_global(data["cam"])
 	var look: Vector3 = to_global(data["look"])
 	return Transform3D(Basis.IDENTITY, cam).looking_at(look, Vector3.UP)
@@ -96,6 +100,11 @@ func _prop(model: String, pos: Vector3 = Vector3.ZERO, yaw: float = 0, collider:
 		props[model] = node
 	return node
 
+func _add_pc(user: String, monitor: Vector3, keyboard: Vector3, mouse: Vector3, client: Vector3) -> LabPc:
+	var node := LabPc.create(data.get("label", station_id), user, monitor, keyboard, mouse, client)
+	add_child(node)
+	return node
+
 func _build_props() -> void:
 	if station_id in ["receiving", "accession", "centrifuge", "aliquot", "qc"]:
 		var cabinet := "kitchenCabinetDrawer" if station_id in ["accession", "aliquot"] else "kitchenCabinet"
@@ -103,15 +112,13 @@ func _build_props() -> void:
 		_prop(cabinet, Vector3(0.43, 0, 0), 0, true)
 	match station_id:
 		"receiving":
-			_prop("computerScreen", Vector3(0.45, 0.9, -0.2))
+			pc = _add_pc("R. Chen, MLT", Vector3(0.45, 0.9, -0.22), Vector3(0.45, 0.9, 0.04), Vector3(0.74, 0.9, 0.04), Vector3(0.12, 0.9, -0.26))
 			add_box(Vector3(1.4, 0.65, 0.04), Vector3(0, 1.48, -0.42), Color("7ea8b9"))
 			add_label("PATIENT SERVICES", Vector3(0, 1.68, -0.393), 26, 0.002)
 		"accession":
-			_prop("computerScreen", Vector3(0.6, 0.9, -0.25))
+			pc = _add_pc("R. Chen, MLT", Vector3(0.6, 0.9, -0.27), Vector3(0.49, 0.9, -0.04), Vector3(0.785, 0.9, -0.04), Vector3(0.27, 0.9, -0.30))
 		"qc":
-			_prop("computerScreen", Vector3(0, 0.9, -0.2))
-			_prop("computerKeyboard", Vector3(0, 0.9, 0.1))
-			_prop("computerMouse", Vector3(0.25, 0.9, 0.1))
+			pc = _add_pc("R. Chen, MLT", Vector3(0, 0.9, -0.22), Vector3(0, 0.9, 0.06), Vector3(0.30, 0.9, 0.06), Vector3(-0.33, 0.9, -0.26))
 		"fridge":
 			_prop("kitchenFridgeLarge", Vector3.ZERO, 0, true)
 		"biohazard":
@@ -122,10 +129,12 @@ func _build_props() -> void:
 			_prop("kitchenSink", Vector3.ZERO, 0, true)
 		"microscope", "report", "cls":
 			_prop("desk", Vector3.ZERO, 0, true)
-			if station_id != "microscope":
-				_prop("computerScreen", Vector3(0, 0.768, -0.15))
 			if station_id == "report":
-				_prop("computerKeyboard", Vector3(0, 0.768, 0.15))
+				pc = _add_pc("R. Chen, MLT", Vector3(0, 0.768, -0.17), Vector3(0, 0.768, 0.12), Vector3(0.30, 0.768, 0.12), Vector3(-0.33, 0.768, -0.22))
+			elif station_id == "cls":
+				# Decoration only: not assigned to `pc`, so focus stays on Nguyen.
+				_add_pc("M. Nguyen, CLS", Vector3(0, 0.768, -0.17), Vector3(0, 0.768, 0.12), Vector3(0.30, 0.768, 0.12), Vector3(-0.33, 0.768, -0.22))
+			if station_id == "report":
 				add_box(Vector3(0.16, 0.06, 0.2), Vector3(0.5, 0.798, 0), Color("132238"))
 		"printer":
 			_prop("sideTableDrawers", Vector3.ZERO, 0, true)

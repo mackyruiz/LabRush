@@ -441,6 +441,7 @@ func _vec(text: String) -> Variant:
 func _view(game: Node, driver) -> bool:
 	game.ui.enter_lab()
 	var ok := true
+	var keep_camera := false
 	match view_setup:
 		"qc":
 			await driver.complete_qc()
@@ -523,13 +524,29 @@ func _view(game: Node, driver) -> bool:
 				await driver.open_report()
 				await driver.callback("BMP")
 				await driver.close_report()
+		"qc_terminal":
+			await driver.use_station("qc")
+			game.world.stations.qc.panel.select_tab("COAG")
+			keep_camera = true
+		"qc_walked_away":
+			await driver.use_station("qc")
+			game.world.stations.qc.panel.select_tab("COAG")
+			await get_tree().create_timer(0.3).timeout
+			game.ui.close_all()
+			await get_tree().create_timer(0.5).timeout
+		"callback_terminal":
+			await driver.complete_qc()
+			ok = await driver.process_first_order()
+			await driver.open_report()
+			game.world.stations.report.panel.open_callback("BMP")
+			keep_camera = true
 		"banner":
 			await driver.use_station("qc")
 			var panel = game.world.stations.qc.panel
 			panel.select_tab("CHEM")
 			panel.choose_point(0)
 			panel.choose_action("accept")
-	if ok and view_station != "":
+	if ok and view_station != "" and not keep_camera:
 		var station: StationBase = game.world.stations[view_station]
 		var stand: Vector3 = station.data.stand if view_stand == null else view_stand
 		var look: Vector3 = station.data.look if view_look == null else view_look
@@ -602,6 +619,12 @@ func _web_probe(game: Node, driver) -> bool:
 			if button.is_visible_in_tree():
 				var rect: Rect2 = button.get_global_rect()
 				buttons.append({"text": button.text, "tip": button.tooltip_text, "x": rect.get_center().x, "y": rect.get_center().y})
+		var top = game.ui.top_panel()
+		if top != null and top.pc != null:
+			for button in top.root.find_children("*", "Button", true, false):
+				if button.is_visible_in_tree():
+					var at: Vector2 = top.pc.project_to_view(button.get_global_rect().get_center(), game.player.camera)
+					buttons.append({"text": button.text, "tip": button.tooltip_text, "x": at.x, "y": at.y})
 		var player: Player = game.player
 		var state := {
 			"mode": Input.mouse_mode, "captured": game.pointer.captured(), "requesting": game.pointer.requesting(),
@@ -656,7 +679,7 @@ func _look_paths(game: Node, driver) -> bool:
 		print("QA look %s: mode=%d captured=%s look_turns=%s hint_visible=%s panels_empty=%s -> %s" % [name, Input.mouse_mode, captured, turned, hint, game.ui.top_panel() == null, "OK" if ok else "FAIL"])
 		state["ok"] = state["ok"] and ok
 	var press_button := func(text: String) -> void:
-		for button in game.ui.find_children("*", "Button", true, false):
+		for button in (game.ui.top_panel().root if game.ui.top_panel() != null else game.ui).find_children("*", "Button", true, false):
 			if button.is_visible_in_tree() and button.text == text:
 				button.pressed.emit()
 				return
