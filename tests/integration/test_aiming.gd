@@ -185,15 +185,20 @@ func test_rotor_slots_resolve_with_tubes_in_the_rotor() -> void:
 	# tilted and the aim assist ignores what is in the way, so every slot is still reachable.
 	_report("rotor with a sample tube and the balance loaded", _rotor_sweep())
 
+## The keys lie on the 30 degree deck, so each is aimed at the centre of its collider.
+func _collider_centre(button: Interactable) -> Vector3:
+	for child in button.get_children():
+		if child is CollisionShape3D:
+			return child.global_position
+	return button.global_position
+
 func test_preset_buttons_and_start_resolve_with_aim_error() -> void:
 	var misses: Array[String] = []
-	for label in ["3,000 × 10", "3,000 × 15", "1,000 × 5", "5,000 × 5"]:
+	for label in ["3,000 × 10", "3,000 × 15", "1,000 × 5", "5,000 × 5", "Start spin", "Stop spin"]:
 		var button := _button("centrifuge", label)
-		assert_not_null(button, "preset %s exists" % label)
-		misses.append_array(_sweep("preset " + label, "centrifuge", button.global_position + Vector3(0, 0.04, 0), [button]))
-	var start := _button("centrifuge", "Start spin")
-	misses.append_array(_sweep("START", "centrifuge", start.global_position + Vector3(0, 0.045, 0), [start]))
-	_report("preset buttons and START", misses)
+		assert_not_null(button, "%s exists" % label)
+		misses.append_array(_sweep("key " + label, "centrifuge", _collider_centre(button), [button]))
+	_report("program keys, START and STOP", misses)
 
 func test_analyzer_ports_and_run_buttons_resolve() -> void:
 	var misses: Array[String] = []

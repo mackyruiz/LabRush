@@ -4,21 +4,25 @@ extends StationBase
 const SLOT_COUNT := 12
 ## Radius of the ring of rotor slots; 12 slots on it are about 0.14 m apart.
 const SLOT_RING := 0.27
-## The drum, rotor and lid are tipped toward the player (far side up), like an angled
-## bench-top rotor. Seen at about 45 degrees instead of 20, a tube in a front slot no longer
-## hides the slots behind it and a vertical aim error moves the aim point far less.
+## The rotor and lid are tipped toward the player (far side up), like an angled bench-top rotor,
+## and sit in a sloped-deck housing. Seen at about 45 degrees instead of 20, a tube in a front
+## slot no longer hides the slots behind it and a vertical aim error moves the aim point far less.
 const TILT := deg_to_rad(30.0)
 const TILT_PIVOT := Vector3(0, 1.08, -0.05)
-## Lid hinge angle in the tilted frame: open is upright behind the rotor, shut lies flat on it.
-const LID_OPEN := deg_to_rad(-125.0)
-## Centre of the preset buttons and START: just clear of the drum, inside the counter's end.
+## Lid hinge angle in the tilted frame: open is propped up behind the rotor, shut lies flat on it.
+const LID_OPEN := deg_to_rad(-92.0)
+## Centre x of the control deck, the right part of the sloped deck.
 const PANEL_X := 0.6
 const PRESETS := [
-	{"rpm": 3000, "minutes": 10, "label": "3,000 × 10"},
-	{"rpm": 3000, "minutes": 15, "label": "3,000 × 15"},
-	{"rpm": 1000, "minutes": 5, "label": "1,000 × 5"},
-	{"rpm": 5000, "minutes": 5, "label": "5,000 × 5"},
+	{"rpm": 3000, "minutes": 10, "label": "3,000 × 10", "key": "P1"},
+	{"rpm": 3000, "minutes": 15, "label": "3,000 × 15", "key": "P2"},
+	{"rpm": 1000, "minutes": 5, "label": "1,000 × 5", "key": "P3"},
+	{"rpm": 5000, "minutes": 5, "label": "5,000 × 5", "key": "P4"},
 ]
+const PROGRAM_CAP_SIZE := Vector3(0.12, 0.014, 0.065)
+const PROGRAM_COLLIDER := Vector3(0.13, 0.03, 0.072)
+const ACTION_CAP_SIZE := Vector3(0.12, 0.016, 0.075)
+const ACTION_COLLIDER := Vector3(0.13, 0.03, 0.082)
 
 var rpm := 3000
 var minutes := 10
@@ -31,28 +35,50 @@ var _slots: Array[Slot] = []
 var _balance_home: Slot
 var _tray: Slot
 var _display: Label3D
-var _preset_materials: Array[StandardMaterial3D] = []
+var _caps: Dictionary = {}
+var _led_materials: Array[StandardMaterial3D] = []
+var _start_material: StandardMaterial3D
 var _spin_tween: Tween
 var _had_sample := false
 
 
 func build_station() -> void:
-	# Tilted assembly: a low dark drum with a teal rim so the recessed rotor, slots and numbers
-	# stay visible. Its near edge sinks into the counter, its far edge stands proud.
+	var housing := _mat(Color("d7dee6"), 0.55)
+	var trim := _mat(Color("2a3440"), 0.5)
+	var aluminium := _mat(Color("b9c3cd"), 0.35, 0.7)
+	var steel := _mat(Color("aeb8c2"), 0.3, 0.6)
+	var chamber := _mat(Color("0d1218"), 0.9)
+	var glass := _mat(Color("1d3b4f", 0.32), 0.08)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	# Wedge base: a vertical back face at the wall and a 30 degree slope down to the counter,
+	# 5 mm under the deck slab.
+	var wedge_mesh := PrismMesh.new()
+	wedge_mesh.size = Vector3(0.563, 0.325, 1.14)
+	wedge_mesh.left_to_right = 0.0
+	var wedge := _part(self, wedge_mesh, Vector3(0.19, 1.0625, -0.1585), housing)
+	wedge.rotation.y = -PI / 2
+
+	# Tilted assembly: deck slab, chamber, rotor, lid and controls share one frame.
 	_tilt = Node3D.new()
 	_tilt.position = TILT_PIVOT
 	_tilt.rotation.x = TILT
 	add_child(_tilt)
-	_cylinder(_tilt, 0.36, 0.26, Vector3(0, -0.16, 0), Color("27425f"))
-	_cylinder(_tilt, 0.37, 0.02, Vector3(0, -0.02, 0), Color("2ec4b6"))
-	_lid = Node3D.new()
-	_lid.position = Vector3(0, 0.27, -0.36)
-	_tilt.add_child(_lid)
-	_cylinder(_lid, 0.38, 0.04, Vector3(0, 0.02, 0.32), Color("1f8f86"))
-	_lid.rotation.x = LID_OPEN
+	_part(_tilt, MeshKit.rounded_box(Vector3(1.18, 0.06, 0.80), 0.025), Vector3(0.19, -0.035, -0.02), housing)
+	_part(_tilt, _cyl(0.345, 0.004), Vector3(0, -0.003, 0), chamber)
+	var opening := TorusMesh.new()
+	opening.inner_radius = 0.345
+	opening.outer_radius = 0.37
+	opening.rings = 48
+	opening.ring_segments = 8
+	_part(_tilt, opening, Vector3(0, -0.002, 0), steel).scale.y = 0.3
+
 	_rotor = Node3D.new()
 	_tilt.add_child(_rotor)
-	_cylinder(_rotor, SLOT_RING + 0.06, 0.03, Vector3.ZERO, Color("3a6a9a"))
+	_part(_rotor, _cyl(SLOT_RING + 0.06, 0.03), Vector3.ZERO, aluminium)
+	_part(_rotor, _cyl(0.055, 0.035), Vector3(0, 0.03, 0), steel)
+	_part(_rotor, _cyl(0.03, 0.02), Vector3(0, 0.055, 0), trim)
+	var hole := _mat(Color("0b1220"), 0.9)
 	for i in SLOT_COUNT:
 		var angle := i / float(SLOT_COUNT) * TAU - PI / 2.0
 		var slot := add_slot("rotor", str(i), Vector3(cos(angle) * SLOT_RING, 0.02, sin(angle) * SLOT_RING), "rotor slot %d" % (i + 1))
@@ -61,30 +87,103 @@ func build_station() -> void:
 		slot.on_placed = _on_placed
 		slot.on_removed = _on_removed
 		_slots.append(slot)
-		_cylinder(_rotor, 0.04, 0.006, Vector3(cos(angle) * SLOT_RING, 0.017, sin(angle) * SLOT_RING), Color("0b1220"))
+		_part(_rotor, _cyl(0.04, 0.006), Vector3(cos(angle) * SLOT_RING, 0.017, sin(angle) * SLOT_RING), hole)
 		var label_node := add_label(str(i + 1), Vector3(cos(angle) * (SLOT_RING + 0.09), 0.05, sin(angle) * (SLOT_RING + 0.09)), 28, 0.0014)
 		label_node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		Fonts.set_label3d_outline(label_node, 7)
 		label_node.outline_modulate = Color("0b1220")
 		label_node.reparent(_rotor, false)
-	_balance_home = add_slot("balance_home", "", Vector3(-0.45, 0.9, 0.15), "balance home")
-	_tray = add_slot("centrifuge_tray", "", Vector3(-0.65, 0.9, 0.15), "centrifuge tray")
-	add_box(Vector3(0.6, 0.02, 0.2), Vector3(PANEL_X, 0.91, 0.1), Color("132238"))
-	for i in PRESETS.size():
-		var preset: Dictionary = PRESETS[i]
-		var pos := Vector3(PANEL_X + (i - 1.5) * 0.14, 0.935, 0.1)
-		var visual := add_box(Vector3(0.12, 0.03, 0.07), pos, Color("2b4a6f"))
-		_preset_materials.append(visual.material_override)
-		add_label(preset["label"], pos + Vector3(0, 0.04, 0), 28, 0.0006)
-		# The collider hugs the button but is a little larger, so a slightly-off aim still presses it.
-		add_interactable(preset["label"], pos - Vector3(0, 0.025, 0), Vector3(0.14, 0.045, 0.11), func(_player: Node) -> void: select_preset(preset["rpm"], preset["minutes"]))
-	var start_pos := Vector3(PANEL_X, 0.94, 0.23)
-	add_box(Vector3(0.16, 0.04, 0.08), start_pos, Color("06d6a0"))
-	add_label("START", start_pos + Vector3(0, 0.045, 0), 28, 0.0007)
-	add_interactable("Start spin", start_pos - Vector3(0, 0.025, 0), Vector3(0.18, 0.05, 0.12), func(_player: Node) -> void: await start_spin())
-	_display = add_label("Nothing to spin.", Vector3(PANEL_X, 1.15, 0.1), 16, 0.0016)
+
+	# Lid: a smoked-glass dome hinged at the back of the chamber. `c` is its centre relative to the hinge.
+	_lid = Node3D.new()
+	_lid.position = Vector3(0, 0.0, -0.395)
+	_tilt.add_child(_lid)
+	var c := Vector3(0, 0, 0.395)
+	var lid_rim := TorusMesh.new()
+	lid_rim.inner_radius = 0.36
+	lid_rim.outer_radius = 0.395
+	lid_rim.rings = 48
+	lid_rim.ring_segments = 12
+	_part(_lid, lid_rim, c + Vector3(0, 0.012, 0), trim).scale.y = 0.6
+	var skirt := _cyl(0.372, 0.08)
+	skirt.cap_top = false
+	skirt.cap_bottom = false
+	_part(_lid, skirt, c + Vector3(0, 0.05, 0), glass)
+	var dome_mesh := SphereMesh.new()
+	dome_mesh.radius = 0.372
+	dome_mesh.height = 0.372
+	dome_mesh.is_hemisphere = true
+	dome_mesh.rings = 12
+	dome_mesh.radial_segments = 48
+	var dome := _part(_lid, dome_mesh, c + Vector3(0, 0.09 - dome_mesh.get_aabb().position.y * 0.5, 0), glass)
+	dome.scale.y = 0.5
+	_part(_lid, MeshKit.rounded_box(Vector3(0.12, 0.025, 0.03), 0.01), c + Vector3(0, 0.03, 0.40), trim)
+	_lid.rotation.x = LID_OPEN
+
+	_balance_home = add_slot("balance_home", "", Vector3(-0.58, 0.9, 0.15), "balance home")
+	_tray = add_slot("centrifuge_tray", "", Vector3(-0.78, 0.9, 0.22), "centrifuge tray")
+	_build_controls()
+	sign_label.position.y = 2.2
 	_game().engine_changed.connect(_on_snapshot)
 	_refresh()
+
+
+## The keypad on the control deck: maker plate, LCD, program keys with lamps, STOP and START.
+func _build_controls() -> void:
+	_part(_tilt, MeshKit.rounded_box(Vector3(0.34, 0.006, 0.53), 0.006), Vector3(PANEL_X, -0.002, -0.105), _mat(Color("1a222c"), 0.7))
+	var plate := _panel_label("LabSpin CL-12", Vector3(PANEL_X, 0.0025, -0.335), 18, 0.0008, Color("9fb3c8"))
+	plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var lcd_glass := _mat(Color("0c2622"), 0.3)
+	lcd_glass.emission_enabled = true
+	lcd_glass.emission = Color("0c2622")
+	lcd_glass.emission_energy_multiplier = 0.3
+	_part(_tilt, MeshKit.rounded_box(Vector3(0.30, 0.004, 0.12), 0.004), Vector3(PANEL_X, 0.003, -0.235), lcd_glass)
+	_display = _panel_label("", Vector3(PANEL_X, 0.0055, -0.235), 18, 0.0008, Color("8ef5d0"))
+	_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for i in PRESETS.size():
+		var preset: Dictionary = PRESETS[i]
+		var cap_pos := Vector3(PANEL_X + (i % 2 - 0.5) * 0.136, 0.008, -0.105 + (i / 2) * 0.08)
+		var cap := _key(preset["label"], cap_pos, PROGRAM_CAP_SIZE, Color("e8edf2"), "%s\n%s" % [preset["key"], preset["label"]], Color("1b2430"), PROGRAM_COLLIDER, func() -> void: select_preset(preset["rpm"], preset["minutes"]))
+		var lamp := _mat(Color("1d2733"), 0.4)
+		lamp.emission = Color("2ec4b6")
+		_part(_tilt, _cyl(0.005, 0.002), cap_pos + Vector3(-0.045, 0.0075, -0.02), lamp)
+		_led_materials.append(lamp)
+	_key("Stop spin", Vector3(PANEL_X - 0.068, 0.009, 0.085), ACTION_CAP_SIZE, Color("c8324f"), "STOP", Color("ffffff"), ACTION_COLLIDER, stop_spin)
+	var start_cap := _key("Start spin", Vector3(PANEL_X + 0.068, 0.009, 0.085), ACTION_CAP_SIZE, Color("1fae6a"), "START", Color("ffffff"), ACTION_COLLIDER, func() -> void: await start_spin())
+	_start_material = start_cap.material_override
+	_start_material.emission = Color("1fae6a")
+
+
+## One key: a rounded cap with a legend on the deck, and an interactable posed with the tilt
+## transform. The interactable stays a direct child of the station (stations are searched for
+## their buttons that way); its collider is centred on the cap.
+func _key(label: String, cap_pos: Vector3, cap_size: Vector3, cap_color: Color, legend: String, legend_color: Color, collider_size: Vector3, action: Callable) -> MeshInstance3D:
+	var cap := _part(_tilt, MeshKit.rounded_box(cap_size, 0.008), cap_pos, _mat(cap_color, 0.45))
+	cap.set_meta("rest_y", cap_pos.y)
+	_caps[label] = cap
+	_panel_label(legend, cap_pos + Vector3(0, cap_size.y * 0.5 + 0.0005, 0), 20, 0.0007, legend_color)
+	var target := add_interactable(label, Vector3.ZERO, collider_size, func(_player: Node) -> void:
+		_press_key(cap)
+		await action.call())
+	target.transform = _tilt.transform * Transform3D(Basis.IDENTITY, cap_pos - Vector3(0, 0.015, 0))
+	return cap
+
+
+## A label lying on the deck, facing the deck normal so it reads from the player's side.
+func _panel_label(text: String, pos: Vector3, font_size: int, pixel_size: float, color: Color) -> Label3D:
+	var label_node := add_label(text, pos, font_size, pixel_size)
+	label_node.rotation.x = -PI / 2
+	label_node.modulate = color
+	Fonts.set_label3d_outline(label_node, 0)
+	label_node.reparent(_tilt, false)
+	return label_node
+
+
+func _press_key(cap: MeshInstance3D) -> void:
+	var base: float = cap.get_meta("rest_y")
+	var tween := create_tween()
+	tween.tween_property(cap, "position:y", base - 0.004, 0.06)
+	tween.tween_property(cap, "position:y", base, 0.06)
 
 
 func select_preset(preset_rpm: int, preset_minutes: int) -> void:
@@ -177,21 +276,48 @@ func _sample() -> LabItem:
 	return _slots[index].item if index != -1 else null
 
 
+## Aborts a running spin: the sample stays unspun and the balance stays in the rotor.
+func stop_spin() -> void:
+	var game := _game()
+	if not spinning:
+		game.ui.toast("The rotor is not spinning.", "info")
+		return
+	# start_spin() sees the changed epoch after its timer and returns without calling the engine.
+	_epoch += 1
+	if _spin_tween != null and _spin_tween.is_valid():
+		_spin_tween.kill()
+	spinning = false
+	create_tween().tween_property(_lid, "rotation:x", LID_OPEN, 0.3)
+	game.sfx("switch")
+	game.ui.toast("Spin stopped. The sample was not spun — press START to run it again.", "warn")
+	_refresh()
+
+
 func _refresh() -> void:
 	if _display == null:
 		return
 	var sample := _sample()
-	var preset_label := "—"
+	var selected := -1
 	for i in PRESETS.size():
-		var selected: bool = PRESETS[i]["rpm"] == rpm and PRESETS[i]["minutes"] == minutes
-		_preset_materials[i].emission_enabled = selected
-		_preset_materials[i].emission = Color("2ec4b6")
-		if selected:
-			preset_label = PRESETS[i]["label"]
-	if sample == null:
-		_display.text = "Nothing to spin."
+		if PRESETS[i]["rpm"] == rpm and PRESETS[i]["minutes"] == minutes:
+			selected = i
+	for i in _led_materials.size():
+		_led_materials[i].emission_enabled = i == selected
+	_start_material.emission_enabled = spinning
+	var key := "—"
+	var rpm_text := "%d" % rpm
+	if selected != -1:
+		key = PRESETS[selected]["key"]
+		rpm_text = String(PRESETS[selected]["label"]).split(" ×")[0]
+	var lines: Array[String] = ["%s · %s rpm · %d min" % [key, rpm_text, minutes]]
+	lines.append("Sample: %s" % sample.label if sample != null else "No sample loaded")
+	if spinning:
+		lines.append("Spinning…")
+	elif sample != null:
+		lines.append("Required: 3,000 rpm · %d min" % int(TestDefs.TESTS[sample.test]["centrifugeMinutes"]))
 	else:
-		_display.text = "Sample: %s\nRequired: 3,000 rpm × %d min\nPreset: %s" % [sample.label, int(TestDefs.TESTS[sample.test]["centrifugeMinutes"]), preset_label]
+		lines.append("Load a tube and the balance")
+	_display.text = "\n".join(lines)
 
 
 func _on_snapshot(_snapshot: Dictionary) -> void:
@@ -216,16 +342,29 @@ func reset_order() -> void:
 	_refresh()
 
 
-func _cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, color: Color) -> void:
+func _part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = pos
+	parent.add_child(node)
+	return node
+
+
+func _cyl(radius: float, height: float) -> CylinderMesh:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
-	node.mesh = mesh
-	node.material_override = material(color)
-	node.position = pos
-	parent.add_child(node)
+	return mesh
+
+
+func _mat(color: Color, roughness := 0.6, metallic := 0.0) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = metallic
+	return mat
 
 
 func _game() -> Node:

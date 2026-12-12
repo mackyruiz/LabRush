@@ -493,6 +493,18 @@ func _view(game: Node, driver) -> bool:
 			], ["GOLD_SST", "LAVENDER_EDTA"])
 			ok = ok and await driver.carry(game.world.specimens.items["SPC-1001A"], "rotor", "0")
 			ok = ok and await driver.carry(game.world.specimens.balance, "rotor", "6")
+		"spinning":
+			await driver.complete_qc()
+			await driver.receive()
+			ok = await driver.accession_order([
+				{"specimenId": "SPC-1001A", "accepted": true},
+				{"specimenId": "SPC-1001B", "accepted": true},
+			], ["GOLD_SST", "LAVENDER_EDTA"])
+			ok = ok and await driver.carry(game.world.specimens.items["SPC-1001A"], "rotor", "0")
+			ok = ok and await driver.carry(game.world.specimens.balance, "rotor", "6")
+			game.world.stations.centrifuge.select_preset(3000, 10)
+			game.world.stations.centrifuge.start_spin.call_deferred()
+			await get_tree().create_timer(1.2).timeout
 		"rotor_slot7":
 			await driver.complete_qc()
 			await driver.receive()
