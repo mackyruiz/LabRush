@@ -37,16 +37,29 @@ func test_any_key_press_or_click_is_a_gesture_but_not_esc_release_or_repeat() ->
 	assert_true(LookCapture.is_gesture(touch))
 
 func test_desktop_always_asks_when_look_is_wanted_and_missing() -> void:
-	assert_true(LookCapture.should_attempt(true, false, false, false, false, false, false), "no gesture needed")
-	assert_false(LookCapture.should_attempt(false, false, false, false, true, true, true), "not wanted")
-	assert_false(LookCapture.should_attempt(true, true, false, false, true, true, true), "already captured")
-	assert_false(LookCapture.should_attempt(true, false, true, false, true, true, true), "a request is already in flight")
+	assert_true(LookCapture.should_attempt(true, false, false, false, false, false, false, false), "no gesture needed")
+	assert_false(LookCapture.should_attempt(false, false, false, false, true, true, true, true), "not wanted")
+	assert_false(LookCapture.should_attempt(true, true, false, false, true, true, true, true), "already captured")
+	assert_false(LookCapture.should_attempt(true, false, true, false, true, true, true, true), "a request is already in flight")
 
 func test_web_asks_inside_a_gesture_or_while_the_last_gesture_is_fresh() -> void:
-	assert_true(LookCapture.should_attempt(true, false, false, true, true, false, false), "inside the gesture itself")
-	assert_true(LookCapture.should_attempt(true, false, false, true, false, true, true), "shortly after a gesture")
-	assert_false(LookCapture.should_attempt(true, false, false, true, false, true, false), "but not faster than the retry gap")
-	assert_false(LookCapture.should_attempt(true, false, false, true, false, false, true), "no gesture, no activation: stay pending")
+	assert_true(LookCapture.should_attempt(true, false, false, true, true, false, false, false), "inside the gesture itself")
+	assert_true(LookCapture.should_attempt(true, false, false, true, false, true, false, true), "shortly after a gesture")
+	assert_false(LookCapture.should_attempt(true, false, false, true, false, true, false, false), "but not faster than the retry gap")
+	assert_false(LookCapture.should_attempt(true, false, false, true, false, false, false, true), "no gesture, no lock of ours to re-take: stay pending")
+
+func test_web_re_takes_a_lock_the_page_released_itself_without_a_gesture() -> void:
+	assert_true(LookCapture.should_attempt(true, false, false, true, false, false, true, true), "Esc closing a panel ten seconds after the last click")
+	assert_false(LookCapture.should_attempt(true, false, false, true, false, false, true, false), "still no faster than the retry gap")
+	assert_false(LookCapture.should_attempt(true, true, false, true, false, false, true, true), "already locked")
+	assert_false(LookCapture.should_attempt(true, false, true, true, false, false, true, true), "an answer is pending")
+	assert_false(LookCapture.should_attempt(false, false, false, true, false, false, true, true), "in a panel there is nothing to look at")
+
+func test_web_waits_for_esc_to_come_up_before_locking() -> void:
+	assert_true(LookCapture.escape_blocks(true, true, 50), "a lock taken now would be ended by the Esc release")
+	assert_false(LookCapture.escape_blocks(true, false, 50), "Esc is up")
+	assert_false(LookCapture.escape_blocks(false, true, 50), "the desktop does not care")
+	assert_false(LookCapture.escape_blocks(true, true, LookCapture.ESCAPE_HELD_MAX_MSEC), "a lost key-up cannot block forever")
 
 func test_activation_expires_after_four_seconds() -> void:
 	assert_true(LookCapture.activation_live(1000, 0))

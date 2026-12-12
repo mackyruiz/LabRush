@@ -30,7 +30,7 @@ Start Shift, read the orientation, then Clock in. Morning QC must pass before pa
 - **J**: journal; **H**: station help; **Esc**: close the top panel or pause.
 - Pipette task: hold **Space** to aspirate, **F** to dispense, **R** to reset.
 
-Mouse look is always on in the lab: the pointer is captured when you clock in and again whenever a panel closes (button, **Esc**, or a task closing itself), with no extra click. **Esc** still opens pause (and closes the top panel); Resume captures the pointer again. On Web a browser grants pointer lock only to a click or key press, so after a panel closes by itself the next key press (W, Shift, E, any key but Esc) or click captures it and also does its normal job; until then the HUD says "Click or press any key to look around". Browser shortcuts may reserve some keys; keep the game canvas focused.
+Mouse look is always on in the lab: the pointer is captured when you clock in and again whenever a panel closes (button, **Esc**, or a task closing itself), with no extra click. **Esc** still opens pause (and closes the top panel); Resume captures the pointer again. On Web a browser grants pointer lock to a click or key press, and Chrome also lets the page take back a lock it released itself (opening a panel), so a panel closed by **Esc** or a timer, however long it was open, re-locks on its own once Esc is released; if you ended the lock yourself with Esc, or the browser refuses, the next key press (W, Shift, E, any key but Esc) or click captures it and also does its normal job; until then the HUD says "Click or press any key to look around". Browser shortcuts may reserve some keys; keep the game canvas focused.
 
 ## Tests
 

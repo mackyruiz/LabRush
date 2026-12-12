@@ -49,6 +49,8 @@ func snapshot() -> Dictionary:
 		"screen": ui.screen if ui != null else "",
 		"panel": top.title if top != null else null,
 		"mouse_mode": _mouse_mode_name(Input.mouse_mode),
+		"look_hint": ui.hud.look_hint.visible if ui != null and ui.hud != null else false,
+		"pointer_captured": game.pointer.captured(),
 	}
 
 func write_now() -> void:

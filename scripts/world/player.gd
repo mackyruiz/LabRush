@@ -24,6 +24,10 @@ var _shake_left := 0.0
 ## Last user gesture (click or key press), for the web's transient-activation rule.
 var _gesture_msec := -1000000
 var _next_attempt_msec := 0
+## Esc is physically down (it closes a panel on the press, but a browser ends a pointer lock on the
+## release if the lock was taken while the key was still held).
+var _escape_down := false
+var _escape_msec := 0
 var _hovered: Interactable
 ## Mouse motion is ignored until this process frame (see _begin_capture_settle).
 var _look_unlock_frame := 0
@@ -65,6 +69,9 @@ func _ready() -> void:
 ## Any key press or click is a user gesture a browser accepts for pointer lock: capture inside it,
 ## before anything else handles the event (a movement key still moves, a click still interacts).
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and not event.echo and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE):
+		_escape_down = event.pressed
+		_escape_msec = Time.get_ticks_msec()
 	if not LookCapture.is_gesture(event):
 		return
 	_gesture_msec = Time.get_ticks_msec()
@@ -116,6 +123,8 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	var game := _game()
 	var pointer = _pointer()
+	if pointer != null:
+		pointer.observe()
 	var captured: bool = pointer != null and pointer.captured()
 	if _was_captured and not captured and _in_lab() and not _blocking() and not focused:
 		# Pointer lock lost without a panel (alt-tab, web Esc): pause. The pause panel keeps the
@@ -268,15 +277,17 @@ func resume_look() -> void:
 
 ## Captures the pointer for mouse look if it is wanted (see LookCapture) and not already held. Called
 ## when look resumes, inside every click or key press, and every frame (`retry`); on the web a
-## request outside a user gesture is made only while the last gesture's activation is live, and
-## otherwise waits for the next key press or click.
+## request outside a user gesture is made only while a gesture's activation is live or the page
+## released the last lock itself; otherwise it waits for the next key press or click.
 func request_look(gesture_now := false, retry := false) -> void:
 	var pointer = _pointer()
 	if pointer == null:
 		return
 	var now := Time.get_ticks_msec()
+	if LookCapture.escape_blocks(pointer.is_web(), _escape_down, now - _escape_msec):
+		return # try again the frame after Esc is released
 	var retry_ready := not retry or now >= _next_attempt_msec
-	var attempt := LookCapture.should_attempt(_wants_look(pointer), pointer.captured(), pointer.requesting(), pointer.is_web(), gesture_now, LookCapture.activation_live(now, _gesture_msec), retry_ready)
+	var attempt := LookCapture.should_attempt(_wants_look(pointer), pointer.captured(), pointer.requesting(), pointer.is_web(), gesture_now, LookCapture.activation_live(now, _gesture_msec), pointer.relock_allowed(), retry_ready)
 	if not attempt:
 		return
 	pointer.capture()

@@ -589,13 +589,13 @@ func _web_probe(game: Node, driver) -> bool:
 		for button in game.ui.find_children("*", "Button", true, false):
 			if button.is_visible_in_tree():
 				var rect: Rect2 = button.get_global_rect()
-				buttons.append({"text": button.text, "x": rect.get_center().x, "y": rect.get_center().y})
+				buttons.append({"text": button.text, "tip": button.tooltip_text, "x": rect.get_center().x, "y": rect.get_center().y})
 		var player: Player = game.player
 		var state := {
 			"mode": Input.mouse_mode, "captured": game.pointer.captured(), "requesting": game.pointer.requesting(),
 			"x": player.global_position.x, "z": player.global_position.z, "yaw": player.rotation.y,
 			"screen": game.ui.screen, "panels": game.ui.panels.size(), "paused_title": game.ui.top_panel().title if game.ui.top_panel() != null else "",
-			"hint": game.ui.hud.look_hint.visible, "missing": player.look_missing(), "buttons": buttons,
+			"hint": game.ui.hud.look_hint.visible, "missing": player.look_missing(), "focused": player.focused, "prompt": game.ui.hud.prompt.text, "pitch": player.head.rotation.x, "buttons": buttons,
 		}
 		JavaScriptBridge.eval("window.__lr=" + JSON.stringify(state))
 	return true
