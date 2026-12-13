@@ -49,5 +49,11 @@ const CARDS := [
 		"title": "Critical value callback",
 		"body": "Call immediately. Identify yourself and the laboratory, verify two patient identifiers, state the test, the value with units, and the critical limit, then give the repeat value. Obtain read-back of the value, document who was notified and when, and release only after the call is complete. Many analyzers automatically repeat a critical result before the call — the repeat is not a substitute for notification.",
 		"source": "https://www.aruplab.com/files/resources/testing/ARUP_Critical_Values.pdf"
+	},
+	{
+		"id": "pipetting",
+		"title": "Pipetting an aliquot (air-displacement pipette)",
+		"body": "Set the volume before you start, and never turn the dial with liquid in the tip. Use a fresh tip for every aspiration. Press the plunger to the first stop before the tip enters the liquid, hold the pipette vertical, and immerse the tip just under the surface — never into the gel or the cells. Release the plunger slowly and smoothly: a fast release draws bubbles and short-samples. To dispense, touch the tip to the inside wall of the cup at an angle, press to the first stop, then to the second stop to blow out the last of the liquid. Eject the used tip into the tip waste.",
+		"source": "ISO 8655 and manufacturer pipetting guides"
 	}
 ]

@@ -28,7 +28,7 @@ Start Shift, read the orientation, then Clock in. Morning QC must pass before pa
 - **E / left click**: interact or place the held item.
 - **Q**: put the held item back.
 - **J**: journal; **H**: station help; **Esc**: close the top panel or pause.
-- Pipette task: hold **Space** to aspirate, **F** to dispense, **R** to reset.
+- Pipette task (P1000 in hand at the bench): dial 500 µL, mount a fresh tip from the tip box, move the mouse to steer the pipette and the wheel to raise or lower it, hold the left button and drag down for the plunger (first stop; hold **Shift** for the second stop), **Q**/**E** tilt, right click ejects the tip over the tip waste.
 
 Mouse look is always on in the lab: the pointer is captured when you clock in and again whenever a panel closes (button, **Esc**, or a task closing itself), with no extra click. **Esc** still opens pause (and closes the top panel); Resume captures the pointer again. On Web a browser grants pointer lock to a click or key press, and Chrome also lets the page take back a lock it released itself (opening a panel), so a panel closed by **Esc** or a timer, however long it was open, re-locks on its own once Esc is released; if you ended the lock yourself with Esc, or the browser refuses, the next key press (W, Shift, E, any key but Esc) or click captures it and also does its normal job; until then the HUD says "Click or press any key to look around". Browser shortcuts may reserve some keys; keep the game canvas focused.
 

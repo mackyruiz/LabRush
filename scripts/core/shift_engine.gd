@@ -21,6 +21,7 @@ var _orders: Array = []
 var _active_order_id = null
 var _order_index := 0
 var _penalties: Array = []
+var _aliquots: Array = []
 var _penalty_count := {}
 var _journal: Array = []
 var _paused := false
@@ -87,7 +88,7 @@ func is_paused() -> bool:
 
 func start_shift() -> void:
 	_status = "qc"
-	_unlock(["order-of-draw", "ca-law", "preanalytical"])
+	_unlock(["order-of-draw", "ca-law", "preanalytical", "pipetting"])
 	_emit()
 
 
@@ -178,6 +179,18 @@ func aliquot(test: String, result: Dictionary) -> void:
 	if definition["centrifuge"] and not specimen["centrifuged"]:
 		return
 	var difference := absf(float(result["volumeUl"]) - 500.0)
+	var contaminated: bool = result.get("contaminated", false)
+	var order_id: String = order["def"]["id"]
+	var attempt := 1
+	for entry in _aliquots:
+		if entry["orderId"] == order_id and entry["test"] == test:
+			attempt += 1
+	_aliquots.append({"orderId": order_id, "test": test, "volumeUl": roundi(float(result["volumeUl"])),
+		"attempt": attempt, "flags": Array(result.get("flags", [])).duplicate(), "accepted": not contaminated and difference <= 50})
+	if contaminated:
+		_penalize("aliquot_contaminated", null, order_id)
+		_emit()
+		return
 	if difference <= 25:
 		specimen["aliquoted"] = true
 	elif difference <= 50:
@@ -469,7 +482,7 @@ func get_snapshot() -> Dictionary:
 		"orderSummaries": summaries, "journalUnlocked": _journal.duplicate(),
 		"ordersRemaining": _orders.size() - _order_index, "orderIndex": _order_index,
 		"elapsedSec": _tat_seconds(active) if active != null else 0,
-		"paused": _paused, "penalties": penalties,
+		"paused": _paused, "penalties": penalties, "aliquots": _aliquots.duplicate(true),
 	}
 
 

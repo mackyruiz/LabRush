@@ -8,6 +8,7 @@ const PENALTIES := {
 	"wrong_spin_preset": {"accuracy": 10, "integrity": 0, "message": "Wrong spin preset for the tube type."},
 	"pipette_miss_small": {"accuracy": 5, "integrity": 0, "message": "Aliquot volume was off by 25–50 µL.", "maxPerOrder": 3},
 	"pipette_miss_large": {"accuracy": 8, "integrity": 0, "message": "Aliquot was off by more than 50 µL and the cup was rejected.", "maxPerOrder": 3},
+	"aliquot_contaminated": {"accuracy": 0, "integrity": 10, "message": "Contaminated aliquot: the tip touched the gel or was reused, and the cup was discarded.", "maxPerOrder": 3},
 	"accept_failed_qc": {"accuracy": 25, "integrity": 0, "message": "Accepted a control that violated 1_3s. Patient results from that run are invalid."},
 	"false_qc_flag": {"accuracy": 10, "integrity": 0, "message": "Flagged a control point that was within limits."},
 	"wrong_callback_step": {"accuracy": 10, "integrity": 0, "message": "A critical-value callback step was incomplete.", "maxPerOrder": 3},

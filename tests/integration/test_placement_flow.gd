@@ -143,17 +143,18 @@ func test_quit_to_title_during_analyzer_run_discards_old_results() -> void:
 	assert_true(world.cups.is_empty())
 	assert_eq(world.balance.slot, world.get_slot("balance_home"))
 
-func test_restart_during_pipette_dispense_cannot_spawn_an_old_cup() -> void:
+func test_restart_mid_aliquot_leaves_no_cup_and_resets_the_pipette() -> void:
 	assert_true(await _first_rack())
 	assert_true(await driver.spin("SPC-1001A", 10))
 	await driver.aliquot("SPC-1001A")
-	var station = game.world.stations.aliquot
-	station.panel.volume = 500
-	station.dispense.call_deferred()
-	await get_tree().create_timer(0.2).timeout
+	await driver.pipette({"stop_at": "drawn"})
+	var rig: PipetteRig = game.world.stations.aliquot.rig
+	assert_gt(rig.sim.liquid_ul, 0.0)
 	game.ui.restart_shift()
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(0.5).timeout
 	assert_eq(game.engine.get_snapshot().status, "qc")
 	assert_true(game.world.specimens.cups.is_empty())
 	assert_null(game.world.specimens.get_slot("aliquot_cup").item)
 	assert_false(game.player.focused)
+	assert_false(rig.sim.has_tip)
+	assert_eq(rig.sim.setting, PipetteSim.DEFAULT_UL)

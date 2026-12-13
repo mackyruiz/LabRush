@@ -166,8 +166,12 @@ func open_panel(title: String, body: Control, footer: Array = [], opts: Dictiona
 	handle.dismissible = opts.get("dismissible", true)
 	handle.on_close = opts.get("on_close", Callable())
 	var pc: LabPc = opts.get("pc")
+	var see_through: bool = opts.get("see_through", false)
 	var backdrop := ColorRect.new()
 	backdrop.color = Color(0.02, 0.04, 0.08, 0.55) if pc != null else Color(0.02, 0.04, 0.08, 0.82 if opts.get("full", false) else 0.4)
+	if see_through:
+		backdrop.color = Color(0, 0, 0, 0)
+		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	handle.root = backdrop
 	(pc.panel_host if pc != null else modal_host).add_child(backdrop)
@@ -219,7 +223,7 @@ func open_panel(title: String, body: Control, footer: Array = [], opts: Dictiona
 		modal_host.add_child(handle.proxy)
 		# The HUD's top bar and order card would cover the monitor; toasts and the banner stay.
 		hud.visible = false
-	else:
+	elif not see_through:
 		backdrop.gui_input.connect(func(event):
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and handle.dismissible:
 				close_panel(handle))
@@ -286,7 +290,8 @@ func resume_from_ui() -> void:
 func journal_tab_for_objective() -> String:
 	match Game.engine.get_objective()["kind"]:
 		"qc": return "qc"
-		"accession", "reject", "centrifuge", "aliquot": return "order"
+		"accession", "reject", "centrifuge": return "order"
+		"aliquot": return "qc"
 		"review", "release", "close": return "crit"
 	return "tests"
 
@@ -441,6 +446,13 @@ func show_scorecard(snapshot: Dictionary) -> void:
 			if not seen.has(key):
 				seen[key] = true
 				c.add_child(UiBits.text("• " + penalty["message"]))
+	if not snapshot["aliquots"].is_empty():
+		c.add_child(UiBits.text("Pipetting", "Heading"))
+		for a in snapshot["aliquots"]:
+			var words: Array = a["flags"].map(func(f): return Copy.PIPETTE_FLAGS.get(f, f))
+			var technique := "clean technique" if words.is_empty() else ", ".join(words)
+			var outcome := "" if a["accepted"] else ("cup discarded: " if a["flags"].has("gel") or a["flags"].has("reused") else "cup rejected: ")
+			c.add_child(UiBits.text("• %s · %s, attempt %d: %d µL, %s%s" % [Copy.TEST_LABEL[a["test"]], a["orderId"], a["attempt"], a["volumeUl"], outcome, technique]))
 	c.add_child(UiBits.text("What you learned", "Heading"))
 	for line in Copy.LEARNED:
 		c.add_child(UiBits.text("• " + line))

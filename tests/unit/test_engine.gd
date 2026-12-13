@@ -237,6 +237,19 @@ func test_large_pipette_miss_can_be_retried():
 	assert_eq(engine.metrics()["accuracy"], 92)
 
 
+func test_contaminated_aliquot_is_discarded_with_an_integrity_penalty():
+	var engine := _started()
+	_receive_order1(engine)
+	_spin(engine)
+	engine.aliquot("BMP", {"volumeUl": 500, "contaminated": true, "flags": ["gel"]})
+	var snapshot := engine.get_snapshot()
+	assert_false(snapshot["activeOrder"]["specimens"][0]["aliquoted"])
+	assert_eq(snapshot["penalties"].back()["code"], "aliquot_contaminated")
+	assert_eq(snapshot["metrics"]["integrity"], 90)
+	assert_eq(snapshot["aliquots"][0]["accepted"], false)
+	assert_eq(snapshot["aliquots"][0]["attempt"], 1)
+
+
 func test_excludes_paused_milliseconds_from_order_tat():
 	var clock := {"now": 0}
 	var engine := _started({"clock": func() -> int: return clock["now"]})
@@ -289,7 +302,7 @@ func test_snapshot_dictionary_fields_and_copies_are_consumer_safe():
 	var snapshot := engine.get_snapshot()
 	var expected_snapshot_keys := ["status", "qc", "qcComplete", "activeOrder", "objective",
 		"metrics", "orderSummaries", "journalUnlocked", "ordersRemaining", "orderIndex",
-		"elapsedSec", "paused", "penalties"]
+		"elapsedSec", "paused", "penalties", "aliquots"]
 	assert_eq(snapshot.size(), expected_snapshot_keys.size())
 	assert_true(snapshot.has_all(expected_snapshot_keys))
 	var order: Dictionary = snapshot["activeOrder"]
@@ -333,7 +346,7 @@ func test_penalty_deduplication_and_journal_save_integration():
 	var save := SaveStore.new(path)
 	var engine := _started({"save": save, "clock": func() -> int: return 5000})
 	engine.start_shift()
-	assert_eq_deep(SaveStore.new(path).journal(), ["order-of-draw", "ca-law", "preanalytical", "qc"])
+	assert_eq_deep(SaveStore.new(path).journal(), ["order-of-draw", "ca-law", "preanalytical", "pipetting", "qc"])
 	engine.complete_qc(ALL_CLEARED)
 	engine.receive_next_order()
 	for attempt in 3:
@@ -347,7 +360,7 @@ func test_penalty_deduplication_and_journal_save_integration():
 	_pipette(engine)
 	engine.load_analyzer("CHEM")
 	engine.run_analyzer("CHEM")
-	assert_eq_deep(SaveStore.new(path).journal(), ["order-of-draw", "ca-law", "preanalytical", "qc", "bmp"])
+	assert_eq_deep(SaveStore.new(path).journal(), ["order-of-draw", "ca-law", "preanalytical", "pipetting", "qc", "bmp"])
 	DirAccess.remove_absolute(path)
 
 

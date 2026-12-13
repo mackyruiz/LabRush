@@ -25,7 +25,7 @@ const CLS_HINTS := {
 	"accession": "Compare two identifiers. A DOB that does not match is a rejected tube, not a relabel.",
 	"reject": "You can still recover: reject the mislabeled tube at report and request a recollect.",
 	"centrifuge": "Balance the tube opposite its pair. Serum needs 3,000 rpm for 10 minutes; citrate needs 15.",
-	"aliquot": "Hold the pipette until the meniscus sits in the green band at 500 µL.",
+	"aliquot": "Fresh tip, first stop before you dip, tip just under the serum and clear of the gel, slow release. Dispense against the cup wall and blow out.",
 	"load": "Load the cup or tube on the analyzer that matches the order, then run it.",
 	"run": "QC must be green before any patient run. Press Run and let the analyzer finish.",
 	"review": "Review every flag. A critical value is called before release, with read-back.",
@@ -47,7 +47,7 @@ const JOURNAL_TABS := [
 	{"id": "order", "label": "Order of Draw", "entries": ["order-of-draw"]},
 	{"id": "crit", "label": "Critical Values", "entries": ["critical-values"]},
 	{"id": "law", "label": "CA Law", "entries": ["ca-law"]},
-	{"id": "qc", "label": "QC & Errors", "entries": ["qc", "preanalytical"]},
+	{"id": "qc", "label": "QC & Errors", "entries": ["qc", "preanalytical", "pipetting"]},
 	{"id": "sources", "label": "Sources", "entries": []},
 ]
 
@@ -83,7 +83,16 @@ const HELP := {
 	"qc": "Tap a control point, then choose Accept or the rule it violates. COAG level 1 sits beyond 3 SD: flag 1_3s, repeat the control, then accept the repeat.",
 	"accession": "Take a tube from the rack and set it on the scanner. Check identifiers, then accept or reject. Answer the order-of-draw question when it appears.",
 	"centrifuge": "Place the sample tube and the balance tube in opposite rotor slots, pick the preset on the panel, then press START.",
-	"pipette": "Hold Aspirate (or Space) until the gauge reaches 500 µL, release, then Dispense (F). R resets.",
+	"pipette": "Dial 500 µL. Lower the pipette onto the tip box for a fresh tip. Hold the left button and drag down to the first stop above the serum, dip 1–2 cm under it, then ease the plunger up slowly. Touch the tip to the cup wall (Q/E tilt), press to the first stop, then hold Shift for the second stop. Right click over the tip waste ejects the tip.",
 }
 
 const INTRO_CONTROLS := "WASD to move, mouse to look. Click or E to pick up, place, and use. Q puts the held item back. J opens the journal, Esc pauses."
+
+const PIPETTE_FLAGS := {
+	"dial": "dial not at 500 µL", "second_stop": "aspirated from the second stop",
+	"bubbles": "plunger released too fast", "snapped": "plunger snapped back",
+	"tilted": "tilted while aspirating", "air": "tip left the serum and drew air",
+	"deep": "tip too deep", "no_wall": "not touched off on the cup wall",
+	"no_blowout": "no blow-out", "spilled": "dispensed outside the cup",
+	"gel": "tip touched the gel", "reused": "used tip",
+}

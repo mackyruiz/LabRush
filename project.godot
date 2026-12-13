@@ -72,17 +72,17 @@ help={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"command_or_control":false,"is_echo":false,"keycode":72,"physical_keycode":0,"label":"","key_label":"","unicode":0,"location":0)]
 }
-aspirate={
+pipette_tilt_left={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"command_or_control":false,"is_echo":false,"keycode":32,"physical_keycode":0,"label":"","key_label":"","unicode":0,"location":0)]
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"command_or_control":false,"is_echo":false,"keycode":81,"physical_keycode":0,"label":"","key_label":"","unicode":0,"location":0)]
 }
-dispense={
+pipette_tilt_right={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"command_or_control":false,"is_echo":false,"keycode":70,"physical_keycode":0,"label":"","key_label":"","unicode":0,"location":0)]
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"command_or_control":false,"is_echo":false,"keycode":69,"physical_keycode":0,"label":"","key_label":"","unicode":0,"location":0)]
 }
-reset_pipette={
+pipette_blowout={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"command_or_control":false,"is_echo":false,"keycode":82,"physical_keycode":0,"label":"","key_label":"","unicode":0,"location":0)]
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"command_or_control":false,"is_echo":false,"keycode":4194325,"physical_keycode":0,"label":"","key_label":"","unicode":0,"location":0)]
 }
 
 [layer_names]

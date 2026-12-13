@@ -96,7 +96,7 @@ func _run() -> void:
 					prepared = prepared and await driver.spin("SPC-1001A", 10)
 					if prepared:
 						await driver.aliquot("SPC-1001A")
-						game.world.stations.aliquot.panel.volume = 500
+						await driver.pipette({"stop_at": "immersed"})
 				else:
 					prepared = prepared and driver.carry(game.world.specimens.items["SPC-1001A"], "rotor", "0")
 					prepared = prepared and driver.carry(game.world.specimens.balance, "rotor", "6")
@@ -337,6 +337,7 @@ func _ui_tour(game: Node, driver) -> bool:
 	game.player.return_held()
 	await driver.spin("SPC-1001A", 10)
 	await driver.aliquot("SPC-1001A")
+	await driver.pipette({"stop_at": "immersed"})
 	await snap.call("pipette")
 	game.ui.close_all()
 	var cup: LabItem = await driver.dispense_cup("SPC-1001A")
@@ -919,11 +920,62 @@ class Driver extends RefCounted:
 				return false
 		return true
 
+	## Performs one aliquot attempt through the rig's public API. `technique` overrides: dial, press,
+	## depth (m under the surface), release_sec, tilt_draw, tilt_dispense, wall_offset, blowout, eject,
+	## keep_tip, stop_at ("immersed" or "drawn").
+	func pipette(technique := {}) -> void:
+		var station = game.world.stations.aliquot
+		_pipette_run(station.rig, technique)
+		if technique.get("stop_at", "") != "" and is_instance_valid(station.panel):
+			station.panel.hold_plunger()
+		await settle()
+
+	## Every target is approached from above: up to the travel height, across, then down.
+	func _pipette_move(rig: PipetteRig, target: Vector3) -> void:
+		rig.move_end_to(Vector3(rig.end.x, 1.12, rig.end.z))
+		rig.move_end_to(Vector3(target.x, 1.12, target.z))
+		rig.move_end_to(target)
+
+	func _pipette_run(rig: PipetteRig, technique: Dictionary) -> void:
+		var over_waste := PipetteRig.WASTE + Vector3(0, PipetteRig.WASTE_SIZE.y + 0.03, 0)
+		if rig.sim.has_tip and rig.sim.tip_used and not technique.get("keep_tip", false):
+			_pipette_move(rig, over_waste)
+			rig.eject()
+		rig.set_dial(technique.get("dial", 500))
+		if not rig.sim.has_tip:
+			var over_box := PipetteRig.TIP_BOX + Vector3(0, PipetteRig.TIP_BOX_SIZE.y + 0.05, 0)
+			_pipette_move(rig, over_box)
+			rig.move_end_to(over_box - Vector3(0, 0.06, 0))
+			rig.move_end_to(rig.end + Vector3(0, 0.15, 0))
+		var tube_top := PipetteRig.HOLDER + Vector3(0, PipetteRig.TUBE_RIM_H + 0.03, 0)
+		_pipette_move(rig, tube_top)
+		var press: float = technique.get("press", 1.0)
+		rig.step_plunger(press, 0.2, press > 1.0)
+		var dip_y: float = PipetteRig.HOLDER.y + PipetteSim.COLUMN_BOTTOM_H + rig.sim.level_height() - technique.get("depth", 0.015)
+		_pipette_move(rig, Vector3(PipetteRig.HOLDER.x, dip_y, PipetteRig.HOLDER.z))
+		if technique.get("stop_at", "") == "immersed":
+			return
+		rig.set_tilt(technique.get("tilt_draw", 0.0))
+		rig.step_plunger(0.0, technique.get("release_sec", 0.8))
+		rig.set_tilt(0.0)
+		if technique.get("stop_at", "") == "drawn":
+			return
+		_pipette_move(rig, tube_top)
+		_pipette_move(rig, PipetteRig.CUP + Vector3(technique.get("wall_offset", PipetteRig.CUP_OPEN_R - 0.002), 0.02, 0))
+		rig.set_tilt(technique.get("tilt_dispense", 20.0))
+		rig.step_plunger(1.0, 0.2)
+		if technique.get("blowout", true):
+			rig.step_plunger(1.25, 0.1, true)
+		rig.step_plunger(0.0, 0.2)
+		rig.set_tilt(0.0)
+		rig.move_end_to(Vector3(rig.end.x, 1.12, rig.end.z))
+		if technique.get("eject", true):
+			_pipette_move(rig, over_waste)
+			rig.eject()
+
 	func dispense_cup(specimen_id: String) -> LabItem:
 		await aliquot(specimen_id)
-		var station = game.world.stations.aliquot
-		station.panel.volume = 500
-		await station.dispense()
+		await pipette()
 		await settle()
 		return game.world.specimens.cups.get(specimen_id)
 

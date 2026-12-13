@@ -13,6 +13,8 @@ var spun: bool = false
 var label_text: Label3D
 var _body_shape: CollisionShape3D
 var _liquid: Node3D
+var _cap: MeshInstance3D
+var _serum: MeshInstance3D
 
 func to_dict() -> Dictionary:
 	return {"kind": kind, "orderId": order_id, "specimenId": specimen_id, "test": test}
@@ -88,6 +90,18 @@ static func make_rack(order_view: Dictionary) -> LabItem:
 	item._body_shape = item._collider(Vector3(0.32, 0.24, 0.11))
 	return item
 
+func set_capped(on: bool) -> void:
+	if _cap != null:
+		_cap.visible = on
+
+## Lowers the serum surface as the pipette draws from the tube (1.0 = untouched).
+func set_serum_fraction(f: float) -> void:
+	if _serum == null:
+		return
+	f = clampf(f, 0.02, 1.0)
+	_serum.scale.y = f
+	_serum.position.y = 0.05805 + 0.04095 * f * 0.5
+
 func set_spun(fluid_value: String) -> void:
 	spun = true
 	fluid = fluid_value
@@ -97,7 +111,7 @@ func set_spun(fluid_value: String) -> void:
 	add_child(_liquid)
 	var height := 0.091
 	_cylinder(_liquid, 0.019, height * 0.55, 0.008 + height * 0.275, Color("7a0f1f"))
-	_cylinder(_liquid, 0.019, height * 0.45, 0.008 + height * 0.775, _fluid_color(fluid_value))
+	_serum = _cylinder(_liquid, 0.019, height * 0.45, 0.008 + height * 0.775, _fluid_color(fluid_value))
 	if tube == "GOLD_SST":
 		_cylinder(_liquid, 0.0195, 0.004, 0.008 + height * 0.55, Color("a0a5aa"))
 
@@ -106,7 +120,7 @@ func _tube_visuals(cap_color: Color, liquid_color: Color) -> void:
 	_liquid = Node3D.new()
 	add_child(_liquid)
 	_cylinder(_liquid, 0.019, 0.091, 0.0535, liquid_color)
-	_cylinder(self, 0.025, 0.025, 0.1425, cap_color)
+	_cap = _cylinder(self, 0.025, 0.025, 0.1425, cap_color)
 	_collider(Vector3(0.07, 0.16, 0.07))
 
 func _collider(size: Vector3) -> CollisionShape3D:
@@ -145,7 +159,7 @@ static func _material(color: Color) -> StandardMaterial3D:
 static func _fluid_color(fluid_value: String) -> Color:
 	return Color("f2d16b") if fluid_value == "serum" else Color("e8e3b0")
 
-static func _cylinder(parent: Node3D, radius: float, height: float, y: float, color: Color) -> void:
+static func _cylinder(parent: Node3D, radius: float, height: float, y: float, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
@@ -156,3 +170,4 @@ static func _cylinder(parent: Node3D, radius: float, height: float, y: float, co
 	mi.material_override = _material(color)
 	mi.position.y = y
 	parent.add_child(mi)
+	return mi
